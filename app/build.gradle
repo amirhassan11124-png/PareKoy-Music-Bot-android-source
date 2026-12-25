@@ -10,8 +10,8 @@ android {
         applicationId 'com.parekoy.android'
         minSdk 24
         targetSdk 35
-        versionCode 254
-        versionName '2.16'
+        versionCode 255
+        versionName '2.16.1'
         // 1.9.1: English is the only built-in language (others are files in the language folder),
         // so the libraries' own translations are left out too
         resourceConfigurations += ['en']

@@ -47,6 +47,8 @@ public final class AppUpdate {
 
     public static final class Info {
         public String version = "", apkUrl = "", sha256 = "", changelog = "", from = "";
+        /** 2.16.1: the same asset through the API, which streams the bytes instead of redirecting. */
+        public String assetApiUrl = "";
         public int versionCode;
         public long size;
         /** Why a source wasn't used (for the log), or "". */
@@ -116,6 +118,11 @@ public final class AppUpdate {
         Map<?, ?> chosen = pickApk(assets, abis);
         if (chosen == null) throw new Exception("the latest GitHub release has no .apk file for this phone");
         i.apkUrl = str(chosen.get("browser_download_url"));
+        // 2.16.1: the same file through GitHub's own asset address, which streams it instead of
+        // redirecting. Used as a second route when the redirect route comes back empty.
+        Object aid = chosen.get("id");
+        if (aid instanceof Number)
+            i.assetApiUrl = "https://api.github.com/repos/" + owner + "/" + repo + "/releases/assets/" + aid;
         i.size = chosen.get("size") instanceof Number ? ((Number) chosen.get("size")).longValue() : 0;
         String dg = str(chosen.get("digest"));
         if (dg.startsWith("sha256:")) i.sha256 = dg.substring(7).toLowerCase(java.util.Locale.ROOT);

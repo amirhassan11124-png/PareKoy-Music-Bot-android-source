@@ -272,7 +272,43 @@ final class AppUpdater {
     }
 
     static void downloadTo(AppUpdate.Info i, File out, java.util.function.BooleanSupplier cancelled, Progress p) throws Exception {
-        URL url = new URL(i.apkUrl);
+        // 2.16.1: an answer that says 200 but brings nothing back is a failed download, not a finished
+        // one. GitHub serves release files through a redirect to a signed address on another host; a
+        // phone whose network (a proxy, a VPN, a CDN hiccup) answers that redirect with an empty 200
+        // used to end up with a 0-byte file, and the size check then told the user version.json
+        // disagreed - which sounded like our data was wrong when the download was.
+        // Now each route is tried twice, and a second route (GitHub's own asset address, which streams
+        // the file instead of redirecting) is used before giving up.
+        java.util.List<String> routes = new java.util.ArrayList<>();
+        if (!i.apkUrl.isEmpty()) routes.add(i.apkUrl);
+        if (!i.assetApiUrl.isEmpty()) routes.add(i.assetApiUrl);
+        Exception last = null;
+        for (String route : routes) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                if (cancelled.getAsBoolean()) return;
+                try {
+                    fetchOnce(route, i, out, cancelled, p);
+                    return;
+                } catch (EmptyDownload e) {
+                    last = e;                      // try the same route again, then the other one
+                } catch (Exception e) {
+                    last = e;
+                    break;                         // 404, a redirect loop, no connection: next route
+                }
+            }
+        }
+        throw last == null ? new Exception("the update could not be downloaded") : last;
+    }
+
+    /** A download that answered 200 but delivered nothing, or less than the release says. */
+    static final class EmptyDownload extends Exception {
+        EmptyDownload(String m) { super(m); }
+    }
+
+    /** One route, following GitHub's redirects by hand. Throws when the file is not all there. */
+    private static void fetchOnce(String startUrl, AppUpdate.Info i, File out,
+                                  java.util.function.BooleanSupplier cancelled, Progress p) throws Exception {
+        URL url = new URL(startUrl);
         for (int hop = 0; hop < 5; hop++) {
             if (cancelled.getAsBoolean()) return;
             HttpURLConnection c = (HttpURLConnection) url.openConnection();
@@ -280,6 +316,11 @@ final class AppUpdater {
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
                 c.setInstanceFollowRedirects(false);
+                // 2.16.1: ask for the bytes exactly as they are (no transparent decompression, which
+                // is another way to be handed an empty stream), and say who is asking.
+                c.setRequestProperty("Accept", "application/octet-stream");
+                c.setRequestProperty("Accept-Encoding", "identity");
+                c.setRequestProperty("User-Agent", "Parekoy/" + com.parekoy.bot.ParekoyBot.version());
                 int code = c.getResponseCode();
                 String next = c.getHeaderField("Location");
                 if (code >= 300 && code < 400 && next != null) {
@@ -301,6 +342,9 @@ final class AppUpdater {
                         if (pct != lastShown) { lastShown = pct; p.on(pct, String.format(java.util.Locale.US, "%.1f", got / 1048576.0)); }
                     }
                 }
+                if (got == 0) throw new EmptyDownload("the update download came back empty");
+                if (i.size > 0 && got != i.size)
+                    throw new EmptyDownload("the update download stopped after " + got + " of " + i.size + " bytes");
                 return;
             } finally { c.disconnect(); }
         }
