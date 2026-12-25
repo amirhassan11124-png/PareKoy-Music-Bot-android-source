@@ -69,7 +69,7 @@ public class GeminiKeyActivity extends Activity {
         result = Ui.text(this, "");
         result.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(result);
-        save = Ui.button(this, getString(R.string.save), null, v -> {
+        save = Ui.primaryButton(this, getString(R.string.save), v -> {
             GeminiKeyStore.save(this, key.getText().toString());
             Ui.toast(this, key.getText().toString().trim().isEmpty()
                     ? getString(R.string.gemini_removed) : getString(R.string.gemini_saved), android.widget.Toast.LENGTH_LONG).show();

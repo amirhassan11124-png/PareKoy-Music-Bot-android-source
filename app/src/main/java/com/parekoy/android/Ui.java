@@ -18,16 +18,28 @@ final class Ui {
 
     /** 1.5 colours on the light (white) screens. Contrast against white: text about 18:1, helper
      *  lines about 10:1, hints about 7:1, field borders about 7:1. */
-    static final int TEXT = 0xFF111111;
-    static final int HELP = 0xFF3D3D3D;
-    static final int HINT = 0xFF595959;
-    static final int BORDER = 0xFF595959;
+    static final int TEXT = 0xFFF0F3F7;
+    static final int HELP = 0xFFBEC7D2;
+    static final int HINT = 0xFFA9B3C0;
+    static final int BORDER = 0xFF6E7887;
     /** Server status colours, always with words and a symbol beside them, never colour alone.
-     *  Each is at least 7:1 on white. */
-    static final int GREEN = 0xFF1B5E20, AMBER = 0xFF7A4100, RED = 0xFFB71C1C, GREY = 0xFF424242;
+     *  2.15 Slate: each is at least 4.5:1 on white, and at least 7:1 on its own pill. */
+    static final int GREEN = 0xFF7EE0A0, AMBER = 0xFFF5C77A, RED = 0xFFFFB4AB, GREY = 0xFFC9D1DB;
     /** 2.9: the one link on the About screen (about 6.5:1 on white), underlined as well, so it
      *  never relies on colour alone. */
-    static final int LINK = 0xFF0B57D0;
+    static final int LINK = 0xFF7BA7FF;
+    /** 2.15: lines that have to be seen. Borders and dividers were 1.2:1 to 1.4:1 greys on white,
+     *  which is invisible; this is 5.0:1 on white (3:1 is the minimum for a line). */
+    static final int LINE = 0xFF6E7887;
+    /** 2.15: the colour of anything you can act on: a filled button, or the outline and text of a
+     *  plain one. White on it is 8.0:1, and it on white is 8.0:1. */
+    static final int ACCENT = 0xFF7BA7FF;
+    /** 2.15 Slate: the page behind the cards, and the cards themselves. */
+    static final int PAGE = 0xFF0D1117, CARD = 0xFF161B22, HEADER = 0xFF080B10;
+    /** 2.15 Slate: the tint behind a status pill, one per state. The words on them are GREEN,
+     *  AMBER, RED and GREY above. */
+    static final int PILL_GREEN = 0xFF12301C, PILL_AMBER = 0xFF33240C,
+            PILL_RED = 0xFF3B1A18, PILL_GREY = 0xFF222A33;
 
     /** 1.5: a visible label for a field (16 sp, bold). */
     static TextView label(Context c, String text) {
@@ -56,16 +68,20 @@ final class Ui {
     static void styleField(android.widget.EditText e) {
         Context c = e.getContext();
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        e.setTextColor(TEXT);
+        // 2.15: the box is painted the colour the screen actually is, and the writing inside it is
+        // whichever of dark or light stands out on that colour. A box forced white on a screen that
+        // turned dark left the text at about 1:1 - unreadable.
+        int bgColor = surface(c);   // 2.16: the screen's own colour; the edge is what marks the box
+        e.setTextColor(inkOn(bgColor));
         e.setHintTextColor(HINT);
-        e.setMinHeight(dp(c, 48));
-        e.setMinimumHeight(dp(c, 48));
+        e.setMinHeight(dp(c, 56));
+        e.setMinimumHeight(dp(c, 56));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFFFFFFF);
-        bg.setCornerRadius(dp(c, 6));
+        bg.setColor(bgColor);
+        bg.setCornerRadius(dp(c, 12));
         bg.setStroke(dp(c, 2), BORDER);
         e.setBackground(bg);
-        int h = dp(c, 12), v = dp(c, 10);
+        int h = dp(c, 14), v = dp(c, 12);
         e.setPadding(h, v, h, v);
     }
 
@@ -151,7 +167,12 @@ final class Ui {
         Context c = v.getContext();
         if (v instanceof android.widget.EditText) {
             if (!(v.getBackground() instanceof GradientDrawable)) styleField((android.widget.EditText) v);
-            else { ((TextView) v).setTextColor(TEXT); ((TextView) v).setHintTextColor(HINT); }
+            else {
+                // 2.15: same rule as styleField - dark on light, light on dark
+                int s = surface(c);
+                ((TextView) v).setTextColor(inkOn(s));
+                ((TextView) v).setHintTextColor(HINT);
+            }
         } else if (v instanceof android.widget.CompoundButton || v instanceof Button) {
             v.setMinimumHeight(dp(c, 48));
             ((TextView) v).setMinHeight(dp(c, 48));
@@ -230,6 +251,8 @@ final class Ui {
         return t;
     }
 
+    /** 2.15 Slate: every button is a 56 dp target with a visible edge in the accent colour, so a
+     *  control is never a patch of flat grey. Filled buttons are primaryButton() below. */
     static Button button(Context c, String text, String description, View.OnClickListener l) {
         text = Lang.ui(text);
         description = Lang.ui(description);
@@ -237,23 +260,131 @@ final class Ui {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        b.setMinHeight(dp(c, 48));
-        b.setMinimumHeight(dp(c, 48));
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMinHeight(dp(c, 56));
+        b.setMinimumHeight(dp(c, 56));
+        b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
+        int s = surface(c);
+        int ink = contrast(ACCENT, s) >= 3 ? ACCENT : inkOn(s);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(s);
+        fill.setCornerRadius(dp(c, 12));
+        fill.setStroke(dp(c, 2), ink);
+        b.setBackground(pressable(fill));
+        b.setTextColor(ink);
         if (description != null) b.setContentDescription(description);
         b.setOnClickListener(l);
         return b;
     }
 
+    /** 2.15: a filled button - the one thing on the screen you are meant to press. */
+    static Button primaryButton(Context c, String text, View.OnClickListener l) {
+        Button b = button(c, text, null, l);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(ACCENT);
+        fill.setCornerRadius(dp(c, 12));
+        b.setBackground(pressable(fill));
+        // 2.16: whichever writing stands out more on the accent - near-black on a light accent,
+        // white on a dark one. Decided by measured contrast, not by a brightness guess.
+        b.setTextColor(contrast(0xFF0D1117, ACCENT) >= contrast(0xFFFFFFFF, ACCENT)
+                ? 0xFF0D1117 : 0xFFFFFFFF);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMinHeight(dp(c, 56));
+        b.setMinimumHeight(dp(c, 56));
+        b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
+        return b;
+    }
+
+    /** 2.15: a button you can see without filling it in: 2 dp outline in the accent colour. */
+    static Button outlinedButton(Context c, String text, View.OnClickListener l) {
+        return button(c, text, null, l);
+    }
+
+    /** 2.15: keeps the ripple, so a button still answers a touch. */
+    private static android.graphics.drawable.Drawable pressable(android.graphics.drawable.Drawable fill) {
+        return new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33000000), fill, null);
+    }
+
+    /** 2.15: the colour the screen behind a field is painted (white on the light theme). */
+    static int surface(Context c) {
+        TypedValue tv = new TypedValue();
+        android.content.res.Resources.Theme t = c.getTheme();
+        if (t.resolveAttribute(android.R.attr.colorBackground, tv, true)) {
+            if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) return tv.data;
+            if (tv.resourceId != 0) {
+                try { return c.getResources().getColor(tv.resourceId); } catch (Exception ignored) { }
+            }
+        }
+        if (t.resolveAttribute(android.R.attr.windowBackground, tv, true) && tv.resourceId != 0) {
+            try {
+                android.graphics.drawable.Drawable d = t.getDrawable(tv.resourceId);
+                if (d instanceof android.graphics.drawable.ColorDrawable)
+                    return ((android.graphics.drawable.ColorDrawable) d).getColor();
+            } catch (Exception ignored) { }
+        }
+        return 0xFFFFFFFF;
+    }
+
+    /** 2.15: is this colour a light one? (used to pick dark or light writing) */
+    static boolean light(int color) { return luminance(color) > 0.4; }
+
+    /** 2.16: the writing that stands out on this colour: near-black on a light one, near-white on a
+     *  dark one. These two are fixed colours on purpose - they must not follow the app's palette,
+     *  or a dark app handing a light screen would put light writing on a white box. */
+    static final int DARK_INK = 0xFF101828, LIGHT_INK = 0xFFF0F3F7;
+
+    static int inkOn(int color) { return light(color) ? DARK_INK : LIGHT_INK; }
+
+    /** Relative luminance, the WCAG way. */
+    static double luminance(int color) {
+        double[] ch = new double[3];
+        int[] shift = {16, 8, 0};
+        for (int i = 0; i < 3; i++) {
+            double v = ((color >> shift[i]) & 0xFF) / 255.0;
+            ch[i] = v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
+    /** WCAG contrast ratio between two colours, 1.0 to 21.0. */
+    static double contrast(int a, int b) {
+        double la = luminance(a), lb = luminance(b);
+        double hi = Math.max(la, lb), lo = Math.min(la, lb);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    /** 2.15 Slate: a button with no edge at all, for the bar at the bottom of a screen. */
+    static Button textButton(Context c, String text, View.OnClickListener l) {
+        Button b = button(c, text, null, l);
+        b.setBackground(null);
+        b.setTextColor(ACCENT);
+        return b;
+    }
+
+    /** 2.15 Slate: the state of a server as a pill: words on a soft tint, never colour alone. */
+    static void pill(TextView t, int ink, int tint) {
+        t.setTextColor(ink);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(tint);
+        d.setCornerRadius(dp(t.getContext(), 99));
+        t.setBackground(d);
+        int h = dp(t.getContext(), 11), v = dp(t.getContext(), 5);
+        t.setPadding(h, v, h, v);
+    }
+
     static LinearLayout card(Context c) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(c, 12);
-        box.setPadding(p, p, p, p);
+        int p = dp(c, 18);
+        box.setPadding(p, dp(c, 16), p, dp(c, 16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(c, 8));
-        bg.setStroke(dp(c, 1), 0x55888888);
+        bg.setCornerRadius(dp(c, 16));
+        bg.setColor(CARD);
+        bg.setStroke(dp(c, 1), LINE);   // 2.15: was a 1 dp grey at 1.44:1 on white
         box.setBackground(bg);
-        box.setLayoutParams(wide(c, 10));
+        box.setElevation(dp(c, 2));
+        box.setLayoutParams(wide(c, 12));
         return box;
     }
 

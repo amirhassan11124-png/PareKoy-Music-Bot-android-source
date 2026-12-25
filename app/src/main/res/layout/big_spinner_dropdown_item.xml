@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 1.5: an item in an open list box: 16 sp, dark text on white, 48 dp tall -->
+<!-- 1.5: an item in an open list box. 2.16: the app's own card colour and text, 56 dp. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/text1"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="48dp"
+    android:minHeight="56dp"
     android:gravity="center_vertical"
     android:paddingStart="16dp"
     android:paddingEnd="16dp"
-    android:background="#FFFFFFFF"
+    android:background="@color/pk_card"
     android:textSize="16sp"
-    android:textColor="#FF111111" />
+    android:textColor="@color/pk_ink" />

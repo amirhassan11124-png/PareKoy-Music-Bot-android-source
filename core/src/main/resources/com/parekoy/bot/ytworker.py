@@ -521,9 +521,12 @@ def listing(url, n):
     lines = []
     for e in (info.get("entries") or [])[:n]:
         if e and e.get("id"):
-            lines.append("%s\t%s\t%d\t%s" % (e["id"], (e.get("title") or "").replace("\t", " "),
+            # 2.12: the entry's own page as a fifth field (SoundCloud's permalink); the app
+            # needs it to play a result, because a SoundCloud id is not a URL.
+            lines.append("%s\t%s\t%d\t%s\t%s" % (e["id"], (e.get("title") or "").replace("\t", " "),
                                              int(e.get("duration") or 0),
-                                             (e.get("channel") or e.get("uploader") or "").replace("\t", " ")))
+                                             (e.get("channel") or e.get("uploader") or "").replace("\t", " "),
+                                             (e.get("webpage_url") or e.get("url") or "").replace("\t", " ")))
     return {"lines": "\n".join(lines)}
 
 

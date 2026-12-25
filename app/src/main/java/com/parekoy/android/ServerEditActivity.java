@@ -136,7 +136,7 @@ public class ServerEditActivity extends Activity {
 
         admins = field(root, R.string.f_admins, R.string.f_admins_hint, profile.admins, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
 
-        Button save = Ui.button(this, getString(R.string.save), null, v -> save());
+        Button save = Ui.primaryButton(this, getString(R.string.save), v -> save());   // 2.15: the main action
         Button cancel = Ui.button(this, getString(R.string.cancel), null, v -> finish());
         root.addView(Ui.buttonRow(this, save, cancel));
         Ui.polish(root);
@@ -152,7 +152,9 @@ public class ServerEditActivity extends Activity {
     /** 1.5: the same bordered box as the text boxes, for the Gender list. */
     private android.graphics.drawable.Drawable fieldBox() {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xFFFFFFFF);
+        // 2.15: the box follows the screen's own colour instead of being forced white, so the
+        // writing in it can never end up dark on dark.
+        bg.setColor(Ui.surface(this));
         bg.setCornerRadius(Ui.dp(this, 6));
         bg.setStroke(Ui.dp(this, 2), Ui.BORDER);
         return bg;

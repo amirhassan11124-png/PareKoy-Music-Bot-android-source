@@ -727,6 +727,9 @@ public class Player {
             // it plays, 2.5 s from a far server (Iran). A jump (startAt > 0) still seeks normally.
             a.add("-seekable"); a.add("0");
         }
+        // 2.14: a timestamp past the end of the song (a bad t=, or a shorter video) plays from the
+        // start instead of seeking past the end and finishing at once.
+        if (t.startAt > 0 && t.duration > 0 && t.startAt >= t.duration - 1) t.startAt = 0;
         if (t.startAt > 0) { a.add("-ss"); a.add(String.format(java.util.Locale.ROOT, "%.2f", t.startAt)); }
         a.add("-i"); a.add(t.streamUrl);
         a.add("-vn");

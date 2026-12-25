@@ -175,9 +175,14 @@ public final class YouTube {
         public final int duration;
         /** 0.9: the uploader's channel, which stands in for the artist when matching songs by name. */
         public final String channel;
-        MixEntry(String id, String title, int duration) { this(id, title, duration, ""); }
-        MixEntry(String id, String title, int duration, String channel) {
-            this.id = id; this.title = title; this.duration = duration; this.channel = channel == null ? "" : channel;
+        /** 2.12: the page yt-dlp gave for the entry (SoundCloud's permalink), when it gave one. */
+        public final String url;
+        MixEntry(String id, String title, int duration) { this(id, title, duration, "", null); }
+        MixEntry(String id, String title, int duration, String channel) { this(id, title, duration, channel, null); }
+        MixEntry(String id, String title, int duration, String channel, String url) {
+            this.id = id; this.title = title; this.duration = duration;
+            this.channel = channel == null ? "" : channel;
+            this.url = url == null || "NA".equals(url) || url.trim().isEmpty() ? null : url.trim();
         }
     }
 
@@ -261,7 +266,13 @@ public final class YouTube {
         return listRaw(pf, url, n);
     }
 
-    private static List<MixEntry> listRaw(Platform pf, String url, int n) throws Exception {
+    /** 2.12: any yt-dlp target as a list of results: a search key such as scsearch10:words, or a
+     *  search page link such as Dailymotion's. The same call the mix and the playlists use. */
+    public static List<MixEntry> searchTarget(Platform pf, String target, int n) throws Exception {
+        return listRaw(pf, target, n);
+    }
+
+    static List<MixEntry> listRaw(Platform pf, String url, int n) throws Exception {
         String raw = null;
         YtWorker w = YtWorker.get(pf);
         if (w != null) {
@@ -278,7 +289,8 @@ public final class YouTube {
         if (raw == null) {
             Platform.Result r = pf.runYtDlp(new ArrayList<>(Arrays.asList(
                     "--flat-playlist", "--yes-playlist", "--playlist-end", String.valueOf(n), "--no-warnings", "--quiet",
-                    "--encoding", "utf-8", "--print", "%(id)s\t%(title)s\t%(duration)s\t%(channel,uploader)s", url)));
+                    "--encoding", "utf-8", "--print",
+                    "%(id)s\t%(title)s\t%(duration)s\t%(channel,uploader)s\t%(webpage_url,url)s", url)));
             if (r.out.trim().isEmpty()) throw new Exception(shortError(r.err).isEmpty() ? "nothing found" : shortError(r.err));
             raw = r.out;
         }
@@ -289,9 +301,64 @@ public final class YouTube {
             int d = 0;
             try { d = (int) Double.parseDouble(f.length > 2 ? f[2] : "0"); } catch (Exception ignored) { }
             String ch = f.length > 3 && !"NA".equals(f[3]) ? f[3] : "";
-            out.add(new MixEntry(f[0].trim(), f[1], d, ch));
+            String page = f.length > 4 ? f[4] : null;
+            out.add(new MixEntry(f[0].trim(), f[1], d, ch, page));
         }
         return out;
+    }
+
+    /**
+     * 2.14: where a YouTube link asks to start, in seconds, from the share menu's t= or start=
+     * (t=90, t=90s, t=1m30s, t=1h2m3s). 0 for a link with no timestamp, a site that has no such
+     * parameter, and a value that makes no sense, so playback starts at the beginning instead of
+     * failing.
+     */
+    public static double startSeconds(String url) {
+        if (url == null) return 0;
+        String u = url.trim();
+        if (!isYouTubeHost(u)) return 0;
+        String value = null;
+        int q = u.indexOf('?');
+        if (q >= 0) {
+            String qs = u.substring(q + 1);
+            int h = qs.indexOf('#');
+            if (h >= 0) qs = qs.substring(0, h);
+            for (String kv : qs.split("&")) {
+                int e = kv.indexOf('=');
+                if (e <= 0) continue;
+                String k = kv.substring(0, e);
+                if (k.equals("t") || k.equals("start")) { value = kv.substring(e + 1); break; }
+            }
+        }
+        if (value == null) return 0;
+        double secs = clock(value);
+        // A share menu never produces a start past twelve hours; anything bigger is nonsense.
+        if (secs <= 0 || secs > 12 * 3600) return 0;
+        return secs;
+    }
+
+    /** "90", "90s", "1m30s", "1h2m3s", "1h" -> seconds. 0 for anything else. */
+    static double clock(String v) {
+        String s = v == null ? "" : v.trim().toLowerCase(java.util.Locale.ROOT);
+        if (s.isEmpty()) return 0;
+        try {
+            if (s.matches("\\d{1,6}")) return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^(?:(\\d{1,3})h)?(?:(\\d{1,3})m)?(?:(\\d{1,4})s)?$").matcher(s);
+        if (!m.matches()) {
+            // "1m30" as well as "1m30s": a bare number after a unit is the seconds.
+            m = java.util.regex.Pattern.compile("^(?:(\\d{1,3})h)?(?:(\\d{1,3})m)(\\d{1,4})$").matcher(s);
+            if (!m.matches()) return 0;
+        }
+        if (m.group(1) == null && m.group(2) == null && m.group(3) == null) return 0;
+        double total = 0;
+        if (m.group(1) != null) total += 3600.0 * Long.parseLong(m.group(1));
+        if (m.group(2) != null) total += 60.0 * Long.parseLong(m.group(2));
+        if (m.group(3) != null) total += Long.parseLong(m.group(3));
+        return total;
     }
 
     // ---------------------------------------------------------------- playlist and channel links (u, p)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.16 Graphite: the header is near-black with a 3 dp accent rule along its bottom edge, so it
+     reads as designed rather than as the stock app bar. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="@color/pk_header" />
+    </item>
+    <item android:gravity="bottom" android:height="3dp">
+        <color android:color="@color/pk_accent" />
+    </item>
+</layer-list>

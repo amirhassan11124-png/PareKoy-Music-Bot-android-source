@@ -52,9 +52,22 @@ import java.util.concurrent.Executors;
 public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
 
     public static final String VERSION = "1.9.29";
+    /** 2.15: what the app tells the user and other people it is. The Android app sets this to its
+     *  own version at startup (the one the launcher and the update check use), so the About screen,
+     *  the log and the TeamTalk client name can never drift from the installed app. The desktop
+     *  test keeps the core's own version. */
+    private static volatile String appVersion = VERSION;
+
+    public static void setAppVersion(String v) {
+        if (v != null && v.trim().length() > 0) appVersion = v.trim();
+    }
+
+    /** The version to show a person: the app's, or the core's on the desktop. */
+    public static String version() { return appVersion; }
+
     /** 1.0: what other TeamTalk users see as this bot's client (Python: BOT_CLIENT_NAME =
      *  "Parekoy Music Bot V3.3", sent in doLogin). TeamTalk's own Version field is the SDK's. */
-    public static final String CLIENT_NAME = "Parekoy Version " + VERSION;
+    public static String clientName() { return "Parekoy Version " + appVersion; }
 
     /**
      * yt-dlp was updated while bots run: restart the shared yt-dlp worker so every bot uses
@@ -299,6 +312,11 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
     // il: the Bilibili.tv results being played (n moves along them), like Python's search_results
     private List<Bilibili.Result> biliList;
     private int biliIndex;
+    // 2.12: the SoundCloud and Dailymotion results being played (nn and bb move along them)
+    private List<YouTube.MixEntry> scList;
+    private int scIndex;
+    private List<YouTube.MixEntry> dmList;
+    private int dmIndex;
     private List<Aparat.Result> apList;      // 1.3: ap's results, for nn and bb
     private List<Filo.Result> flList;        // 1.9: fl's results, for nn and bb
     private int flIndex;
@@ -420,7 +438,7 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
                 catch (Throwable ignored) { }
                 return cfg.nickname == null || cfg.nickname.trim().isEmpty() ? "Bot" : cfg.nickname;
             }
-            public String clientName() { return CLIENT_NAME; }
+            public String clientName() { return ParekoyBot.clientName(); }
             public java.io.File parekoyDir() { return parekoyDir; }
             public java.io.File sharedDir() { return cfg.sharedDir == null || cfg.sharedDir.isEmpty() ? null : new java.io.File(cfg.sharedDir); }
             public boolean storageAccess() { return cfg.storageAccess; }
@@ -468,7 +486,7 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
     }
 
     @Override public void run() {
-        pf.log("Parekoy Android " + VERSION + " starting: " + cfg.describe() + (autoplay ? ", autoplay on" : ""));
+        pf.log("Parekoy Android " + version() + " starting: " + cfg.describe() + (autoplay ? ", autoplay on" : ""));
         pf.log(autoFollow ? "Auto follow: ON (the Channel box is empty)"
                 : "Auto follow: OFF (the Channel box has \"" + cfg.channel.trim() + "\"; empty it to turn auto follow on)");
         cleanLeftoverUploads(pf);
@@ -696,7 +714,7 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
                 handshakeDeadline = System.nanoTime() + HANDSHAKE_TIMEOUT_NS;
                 pf.log("Connected, logging in as " + (cfg.username.isEmpty() ? "(no username)" : cfg.username));
                 pf.onState("Logging in...");
-                loginCmd = tt.doLoginEx(bmp(cfg.nickname), cfg.username, cfg.password, CLIENT_NAME);
+                loginCmd = tt.doLoginEx(bmp(cfg.nickname), cfg.username, cfg.password, clientName());
                 if (loginCmd <= 0) {
                     lastError = "login request could not be sent";
                     connectionDown("login failed");
@@ -2095,6 +2113,8 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
                 if ("ap".equals(lastSearch) && apList != null && !apList.isEmpty()) { apStep(-1, nick, reply); return; }
                 if ("fl".equals(lastSearch) && flList != null && !flList.isEmpty()) { flStep(-1, nick, reply); return; }
                 if ("ah".equals(lastSearch) && ahList != null && !ahList.isEmpty()) { ahStep(-1, nick, reply); return; }
+                if ("sc".equals(lastSearch) && scList != null && !scList.isEmpty()) { streamStep(StreamSites.Site.SOUNDCLOUD, -1, nick, reply); return; }
+                if ("dm".equals(lastSearch) && dmList != null && !dmList.isEmpty()) { streamStep(StreamSites.Site.DAILYMOTION, -1, nick, reply); return; }
                 if ("adult".equals(lastSearch) && adultList != null && !adultList.isEmpty()) { adultStep(-1, nick, reply); return; }
                 searchStep(-1, nick, reply);
                 return;
@@ -2106,6 +2126,8 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
                 if ("ap".equals(lastSearch) && apList != null && !apList.isEmpty()) { apStep(1, nick, reply); return; }
                 if ("fl".equals(lastSearch) && flList != null && !flList.isEmpty()) { flStep(1, nick, reply); return; }
                 if ("ah".equals(lastSearch) && ahList != null && !ahList.isEmpty()) { ahStep(1, nick, reply); return; }
+                if ("sc".equals(lastSearch) && scList != null && !scList.isEmpty()) { streamStep(StreamSites.Site.SOUNDCLOUD, 1, nick, reply); return; }
+                if ("dm".equals(lastSearch) && dmList != null && !dmList.isEmpty()) { streamStep(StreamSites.Site.DAILYMOTION, 1, nick, reply); return; }
                 if ("adult".equals(lastSearch) && adultList != null && !adultList.isEmpty()) { adultStep(1, nick, reply); return; }
                 searchStep(1, nick, reply);
                 return;
@@ -2156,6 +2178,12 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
             case "il": case "bili":
                 if (arg.isEmpty()) { reply.say("Usage: bili <url or search>"); return; }
                 cmdBili(arg, nick, reply);
+                return;
+            case "sc": case "soundcloud":
+                cmdStreamSite(StreamSites.Site.SOUNDCLOUD, arg, nick, reply);
+                return;
+            case "dm": case "dailymotion":
+                cmdStreamSite(StreamSites.Site.DAILYMOTION, arg, nick, reply);
                 return;
             case "ah": case "ahangify":
                 // 1.4: Ahangify with the account saved on the phone
@@ -2847,7 +2875,7 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
     private static final java.util.Set<String> KNOWN_CMDS = new java.util.HashSet<>(java.util.Arrays.asList(
             "p", "play", "q", "queue", "n", "next", "s", "stop", "un", "autoplay", "v", "volume", "rf", "radio",
             "cm", "cn", "bm", "setmotd", "cl",
-            "dl", "download", "fw", "follow", "h", "help", "ch", "changes", "gs", "dj", "il", "bili", "xn", "xnxx", "ph", "pornhub", "ap", "aparat", "apm", "aparatmusic", "ah", "ahangify", "pl", "playlist", "ad", "add", "pln",
+            "dl", "download", "fw", "follow", "h", "help", "ch", "changes", "gs", "dj", "il", "bili", "xn", "xnxx", "ph", "pornhub", "ap", "aparat", "apm", "aparatmusic", "ah", "ahangify", "sc", "soundcloud", "dm", "dailymotion", "pl", "playlist", "ad", "add", "pln",
             "del", "glp", "dlp", "gl", "getlink", "cr", "credits", "about", "st", "cs", "status", "np",
             "lock", "unlock", "rs", "soft_restart", "u", "url",
             "pq", "play_queue", "qd", "queue_delete", "m", "mode", "sh", "shuffle", "xf", "crossfade", "b", "prev",
@@ -4342,6 +4370,70 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
         playAdultVideo(nick, reply);
     }
 
+    // ------------------------------------------------------------------ sc, dm (2.12: SoundCloud, Dailymotion)
+
+    /** sc <words> and dm <words>: search SoundCloud or Dailymotion and play the first result;
+     *  nn and bb move through the rest, like il and ap. A link from the same site plays at once. */
+    private void cmdStreamSite(StreamSites.Site site, String arg, String nick, Replier reply) {
+        String link = StreamSites.link(site, arg);
+        if (link != null) {
+            if (site == StreamSites.Site.SOUNDCLOUD) scList = null; else dmList = null;
+            Track req = Track.request(link, nick);
+            req.source = site.label;
+            if (linkViaU) saveInterrupted();
+            pmPlayNow(req);
+            playItem(req, reply, true);
+            return;
+        }
+        if (isLink(arg)) { reply.say("That isn't a " + site.label + " link. Use u <link> for other sites."); return; }
+        if (arg.trim().isEmpty()) { reply.say("Usage: " + site.key + " <words>"); return; }
+        pf.log(site.label + " search: " + arg);
+        reply.say("\uD83D\uDD0E Searching " + site.label + "...");
+        lookups.submit(() -> {
+            List<YouTube.MixEntry> res = null;
+            String err = null;
+            try {
+                res = YouTube.searchTarget(pf, StreamSites.searchTarget(site, arg), 10);
+            } catch (Throwable e) {
+                err = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            final List<YouTube.MixEntry> r = res;
+            final String e2 = err;
+            post(() -> {
+                if (e2 != null) { pf.log(site.label + " search failed: " + e2); reply.say(site.label + " Error: " + e2); return; }
+                if (r == null || r.isEmpty()) { reply.say("No results found on " + site.label); return; }
+                pf.log(site.label + ": " + r.size() + " results");
+                if (site == StreamSites.Site.SOUNDCLOUD) { scList = r; scIndex = 0; } else { dmList = r; dmIndex = 0; }
+                playStreamSite(site, nick, reply);
+            });
+        });
+    }
+
+    private void playStreamSite(StreamSites.Site site, String nick, Replier reply) {
+        boolean sc = site == StreamSites.Site.SOUNDCLOUD;
+        List<YouTube.MixEntry> list = sc ? scList : dmList;
+        YouTube.MixEntry e = list.get(sc ? scIndex : dmIndex);
+        // SoundCloud's id is a number, not a page: the entry's own URL is what plays it.
+        String url = e.url != null ? e.url
+                : sc ? e.id : "https://www.dailymotion.com/video/" + e.id;
+        Track req = Track.request(url, nick);
+        req.title = e.title;
+        req.source = site.label;
+        req.announce = "Now Playing: " + e.title;
+        lastSearch = site.key;
+        pmPlayNow(req);
+        playItem(req, reply, false);
+    }
+
+    private void streamStep(StreamSites.Site site, int step, String nick, Replier reply) {
+        boolean sc = site == StreamSites.Site.SOUNDCLOUD;
+        int n = (sc ? scList : dmList).size();
+        if (sc) scIndex = (((scIndex + step) % n) + n) % n;
+        else dmIndex = (((dmIndex + step) % n) + n) % n;
+        reply.say(step > 0 ? "\u23ED Next song." : "\u23EE Previous song.");
+        playStreamSite(site, nick, reply);
+    }
+
     // ------------------------------------------------------------------ il (Bilibili.tv)
 
     /** Python il: search Bilibili.tv (up to 10 results) and play the first; n plays the next one.
@@ -4794,9 +4886,13 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
         if (YouTube.isChannelUrl(val)) { loadChannelLink(val, nick, reply); return; }
         if (YouTube.isPlaylistUrl(val)) { fetchPlaylistLink(uid, val, reply); return; }
         if (Bilibili.link(val) != null) { cmdBili(val, nick, reply); return; }
+        // 2.13: an album or playlist link queues every track in order; a single track link below
+        // plays just that track.
+        if (StreamSites.isAlbumLink(val)) { queueStreamAlbum(nick, val, reply); return; }
         biliList = null;
         Track req = Track.request(val, nick);
         if (!YouTube.isYouTubeHost(val)) { req.link = true; req.source = "Link"; }
+        req.startAt = YouTube.startSeconds(val);   // 2.14: the share menu's t=, if the link has one
         if (viaU) saveInterrupted();   // Python url_play -> engine.play(now=True)
         pmPlayNow(req);
         singleResult(val, null);
@@ -4963,16 +5059,57 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
         });
     }
 
+    /** 2.13: a Bandcamp album, an Audiomack album or playlist, or a Mixcloud playlist: every track
+     *  is queued in order and the first one plays, the same way a YouTube playlist does. */
+    private void queueStreamAlbum(String nick, String url, Replier reply) {
+        final String site = StreamSites.siteNameFor(url);
+        reply.say("\u23F3 Fetching the tracks of this " + site + " album...");
+        pf.log(site + " album: " + url);
+        listFetcher.submit(() -> {
+            YouTube.LinkList l = null;
+            String err = null;
+            try { l = YouTube.playlist(pf, url); } catch (Throwable e) {
+                err = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            final YouTube.LinkList fl = l;
+            final String fe = err;
+            post(() -> {
+                if (fl == null || fl.items.isEmpty()) {
+                    pf.log(site + " album fetch failed: " + (fe != null ? fe : "no entries"));
+                    reply.say("\u274C Could not fetch this " + site + " album. Check the link and try again.");
+                    return;
+                }
+                String title = fl.title.isEmpty() ? site + " album" : fl.title;
+                pf.log(site + " album '" + title + "': " + fl.items.size() + " tracks");
+                queueLinkList(fl.items, nick, reply, site,
+                        "\uD83D\uDCCB \"" + title + "\" \u2014 " + fl.items.size() + " tracks", site,
+                        YouTube.startSeconds(url));
+            });
+        });
+    }
+
     /** Python play_playlist / play_channel: the queue is replaced by the list and the first one plays. */
     private void queueLinkList(List<String[]> items, String nick, Replier reply, String source, String said) {
+        queueLinkList(items, nick, reply, source, said, "YouTube", 0);
+    }
+
+    private void queueLinkList(List<String[]> items, String nick, Replier reply, String source, String said,
+                               String trackSource) {
+        queueLinkList(items, nick, reply, source, said, trackSource, 0);
+    }
+
+    /** 2.14: firstStart is where the first track begins, for an album link with a timestamp. */
+    private void queueLinkList(List<String[]> items, String nick, Replier reply, String source, String said,
+                               String trackSource, double firstStart) {
         List<Track> tracks = new ArrayList<>();
         for (String[] e : items) {
             Track r = Track.request(e[0], nick);
             r.title = e[1];
-            r.source = "YouTube";
+            r.source = trackSource;
             tracks.add(r);
         }
         if (tracks.isEmpty()) return;
+        if (firstStart > 0) tracks.get(0).startAt = firstStart;   // 2.14: the link's t= on track one
         pmClear();
         biliList = null;
         reply.say(said);
@@ -5862,6 +5999,8 @@ public class ParekoyBot implements Runnable, Player.Sink, Player.Listener {
                 + "ap <search or Aparat link> - search and play Aparat videos, like YouTube (Persian or English words); nn and bb go through the results (aparat works too)\n"
                 + "apm <search or Aparat Music link> - search and play songs from Aparat Music; nn and bb go through the results (aparatmusic works too)\n"
                 + "fl <search or Filo link> - search and play Filo videos (ifilo.net; Persian or English words); nn and bb go through the results (filo works too)\n"
+                + "sc <search or SoundCloud link> - search and play SoundCloud tracks; nn and bb go through the results (soundcloud works too)\n"
+                + "dm <search or Dailymotion link> - search and play Dailymotion videos; nn and bb go through the results (dailymotion works too)\n"
                 + "ah <search or Ahangify link> - play full songs from Ahangify (needs an Ahangify account on the phone: More options, Ahangify account); nn and bb go through the results (ahangify works too)\n"
                 + "pl - list playlists; pl <number> plays one\n"
                 + "ad - add the song that's playing to a playlist\n"

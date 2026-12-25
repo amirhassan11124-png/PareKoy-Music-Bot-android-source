@@ -266,7 +266,10 @@ public class MainScreenTest {
         assertEquals("Gokbu", texts(row).get(0));
         assertEquals("\u25CF  Running", texts(row).get(1));
         assertEquals("In /Music/ on gokbu.example.net — Ezra Band - Walang Iba", texts(row).get(2));
-        assertEquals(Ui.GREEN, ((android.widget.TextView) ((android.view.ViewGroup) row).getChildAt(1)).getCurrentTextColor());
+        // 2.15: the name and the state share the first line now, so the state is the head row's
+        // second child; its colour still says Running.
+        android.view.ViewGroup head = (android.view.ViewGroup) ((android.view.ViewGroup) row).getChildAt(0);
+        assertEquals(Ui.GREEN, ((android.widget.TextView) head.getChildAt(1)).getCurrentTextColor());
         assertTrue(allTexts(a.getWindow().getDecorView()).contains("1 of 2 servers running"));
         assertTrue(say(row).startsWith("Gokbu, Running."));
         AccessibilityNodeInfo info = row.createAccessibilityNodeInfo();
@@ -293,7 +296,8 @@ public class MainScreenTest {
         for (String s : t) if (s.equals("Created by Walter Miles the Great.")) credit = true;
         assertTrue(credit);
         // 1.9.22: was pinned to "Version 1.9.8", so it failed on every later build for no reason
-        assertTrue(t.toString(), t.contains("Version " + com.parekoy.bot.ParekoyBot.VERSION));
+        // 2.15: the About screen shows the app's own version now, not the bot core's constant.
+        assertTrue(t.toString(), t.contains("Version " + MainActivity.appVersion(ctx)));
     }
 
     @Test
@@ -338,7 +342,11 @@ public class MainScreenTest {
         View row = rowFor(a, "Gokbu");
         float density = ctx.getResources().getDisplayMetrics().density;
         assertTrue(row.getMinimumHeight() >= 48 * density);
-        assertTrue(focusOrder(a).get(0) instanceof View && !(focusOrder(a).get(0) instanceof Button));
+        // 2.15: New Server is a real button on the main screen now, still first in the focus order
+        // and still big enough to tap.
+        View first = focusOrder(a).get(0);
+        assertTrue(first instanceof Button);
+        assertTrue(first.getMinimumHeight() >= 48 * density);
     }
 
     static List<String> atfProblems(View root) { return atf(root); }

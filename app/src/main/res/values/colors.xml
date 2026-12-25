@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.16 Graphite: the app's one palette, dark. Everything else reads these through Ui. -->
+    <color name="pk_page">#0D1117</color>
+    <color name="pk_card">#161B22</color>
+    <color name="pk_header">#080B10</color>
+    <color name="pk_accent">#7BA7FF</color>
+    <color name="pk_ink">#F0F3F7</color>
+</resources>

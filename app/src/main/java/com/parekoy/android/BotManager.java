@@ -23,6 +23,19 @@ public final class BotManager {
 
     public interface Listener { void changed(); }
 
+    /**
+     * 2.11: the yt-dlp prompt. Called on the main thread when the check on opening the app finds a
+     * newer build on the user's channel; the screen asks whether to update now or later.
+     */
+    public interface YtDlpPrompt { void ytDlpUpdateAvailable(String installed, String newest,
+                                                             com.parekoy.bot.YtDlpUpdater.Channel channel); }
+
+    private final List<YtDlpPrompt> prompts = new CopyOnWriteArrayList<>();
+
+    public void addYtDlpPrompt(YtDlpPrompt p) { if (p != null && !prompts.contains(p)) prompts.add(p); }
+
+    public void removeYtDlpPrompt(YtDlpPrompt p) { prompts.remove(p); }
+
     private static final int MAX_LOG = 300;
     /** Log lines that belong to the whole app (yt-dlp updates) rather than one server. */
     static final String APP = "App";
@@ -59,6 +72,8 @@ public final class BotManager {
     private final SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss", Locale.US);
     private volatile boolean toolsReady;
     private volatile boolean ytDlpUpdated;
+    /** 2.11: the launch check runs once per app start; the prompt comes from it. */
+    private volatile boolean ytDlpChecked;
 
     private final class Running {
         final ServerProfile profile;
@@ -126,10 +141,10 @@ public final class BotManager {
                         return;
                     }
                     addLog(APP, "yt-dlp and ffmpeg ready in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");
-                    if (!ytDlpUpdated) {
-                        // Not fatal when it fails: the yt-dlp on the phone may still work. Tried again next launch.
-                        com.parekoy.bot.YtDlpUpdater.Outcome o = runUpdate();
-                        if (o.kind == com.parekoy.bot.YtDlpUpdater.Kind.UPDATED) com.parekoy.bot.ParekoyBot.restartYtWorker();
+                    if (!ytDlpChecked) {
+                        // 2.11: ask, don't install. A newer build becomes the Update now / Later
+                        // prompt; until 2.10 this updated yt-dlp without saying anything.
+                        checkYtDlp();
                     }
                 }
             } finally {
@@ -525,6 +540,23 @@ public final class BotManager {
 
     private static com.parekoy.bot.YtDlpUpdater.Outcome failed(String why) {
         return com.parekoy.bot.YtDlpUpdater.failure(why);
+    }
+
+    /**
+     * 2.11: the check on opening the app. It only asks GitHub which build the user's channel has;
+     * nothing is downloaded here, and a failure is silent (the next start asks again). Called with
+     * TOOLS held by warmUp.
+     */
+    private void checkYtDlp() {
+        ytDlpChecked = true;
+        final com.parekoy.bot.YtDlpUpdater.Check c = com.parekoy.bot.YtDlpUpdater.check(
+                AndroidPlatform.ytDlpFile(app), versionPlatform()::ytDlpVersion, ytDlpChannel());
+        if (c.installed != null) rememberYtDlpVersion(c.installed);
+        if (!c.newer()) return;
+        addLog(APP, "yt-dlp " + c.newest + " is out on the " + c.channel.label() + " channel; asking whether to update");
+        main.post(() -> {
+            for (YtDlpPrompt p : prompts) p.ytDlpUpdateAvailable(c.installed, c.newest, c.channel);
+        });
     }
 
     /** Checks GitHub and updates yt-dlp if a newer release is out. Call with TOOLS held. */

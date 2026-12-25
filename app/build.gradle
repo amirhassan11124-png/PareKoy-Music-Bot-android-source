@@ -10,8 +10,8 @@ android {
         applicationId 'com.parekoy.android'
         minSdk 24
         targetSdk 35
-        versionCode 248
-        versionName '2.10'
+        versionCode 254
+        versionName '2.16'
         // 1.9.1: English is the only built-in language (others are files in the language folder),
         // so the libraries' own translations are left out too
         resourceConfigurations += ['en']
@@ -94,6 +94,9 @@ android {
     testOptions {
         unitTests.all {
             systemProperty 'parekoy.versionName', android.defaultConfig.versionName
+            // 2.15: RenderShotsTest draws every screen to a PNG; it is a design tool, not a test,
+            // and it needs a lot of memory. Run it with -PrenderShots when the screens changed.
+            if (!project.hasProperty('renderShots')) exclude '**/RenderShotsTest.class'
         }
     }
 

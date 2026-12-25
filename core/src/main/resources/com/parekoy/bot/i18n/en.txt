@@ -1528,3 +1528,8 @@ Status: BRIDGED with '{0}'. (Server A muted)
 Status: BRIDGED with '{0}'. (Server B muted)
 Status: BRIDGED with '{0}'. (Server A and B muted)
 New in 2.5: Merge Server has Mute Server A and Mute Server B, so one side can be silenced while the bridge stays up and the other side keeps playing; a new bridge now plays at the same level as the server it comes from instead of about 12 dB quieter; the equalizer's bands are more separate and its top end starts higher, so presets sound cleaner and less smeared; dragging the Listen volume slider no longer restarts the stream on every step; a broken or cut-off answer from a music search now says what went wrong instead of stopping the lookup; a badly formed answer can no longer take the audio thread down
+yt-dlp {0} is out on the {1} channel; asking whether to update
+{0}: {1} results
+{0} album: {1}
+{0} album fetch failed: {1}
+{0} album '{1}': {2} tracks

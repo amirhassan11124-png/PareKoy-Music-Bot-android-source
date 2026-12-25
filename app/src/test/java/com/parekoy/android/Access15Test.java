@@ -135,8 +135,10 @@ public class Access15Test {
                 if (l == null || l.isEmpty()) bad.add(name + ": text box with no visible label: " + desc(v));
                 if (e.getContentDescription() != null) bad.add(name + ": text box has a TalkBack name as well as its label (read twice): " + desc(v));
                 if (e.getHeight() < dp(48) - 1) bad.add(name + ": text box under 48 dp: " + desc(v));
-                if (contrast(e.getCurrentTextColor(), Color.WHITE) < 7) bad.add(name + ": low contrast text box: " + desc(v));
-                if (contrast(e.getCurrentHintTextColor(), Color.WHITE) < 4.5) bad.add(name + ": low contrast hint: " + desc(v));
+                // 2.16: against the colour the box is actually drawn on, not against white
+                if (Contrast.ratio(e) < 7) bad.add(name + ": low contrast text box: " + desc(v));
+                if (Ui.contrast(e.getCurrentHintTextColor(), Contrast.backgroundOf(v)) < 4.5)
+                    bad.add(name + ": low contrast hint: " + desc(v));
             } else if (v instanceof CompoundButton) {
                 String t = ((TextView) v).getText().toString();
                 if (v instanceof CheckBox && !(t.endsWith("On") || t.endsWith("Off"))) bad.add(name + ": check box without On/Off: " + t);
@@ -153,8 +155,8 @@ public class Access15Test {
                 // (Android 14 grows big text less than small text at 200%, so compare in pixels)
                 float min = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13.9f, ctx.getResources().getDisplayMetrics());
                 if (t.getTextSize() < min) bad.add(name + ": text under 14 sp: " + s + " (" + t.getTextSize() + " px < " + min + ")");
-                if (!(v instanceof Button) && contrast(t.getCurrentTextColor(), Color.WHITE) < 7)
-                    bad.add(name + ": contrast " + String.format("%.1f", contrast(t.getCurrentTextColor(), Color.WHITE)) + ":1: " + s);
+                if (!(v instanceof Button) && Contrast.ratio(t) < 7)
+                    bad.add(name + ": contrast " + String.format("%.1f", Contrast.ratio(t)) + ":1: " + s);
                 // cut off: the text needs more lines than the box shows, or is ellipsized
                 android.text.Layout lay = t.getLayout();
                 if (lay != null && t.getHeight() > 0) {

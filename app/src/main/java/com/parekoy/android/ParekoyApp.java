@@ -36,6 +36,9 @@ public class ParekoyApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         BotManager.setAppContext(this);
+        // 2.15: the app's real version (what the launcher and the update check see) is what the
+        // About screen, the log and the TeamTalk client name show from now on.
+        com.parekoy.bot.ParekoyBot.setAppVersion(MainActivity.appVersion(this));
         // 1.9.22: the screen-reader announcements were only wired up when Full Server View was
         // opened, so a server set to announce user activity stayed silent after a restart until
         // that screen was opened again. Installed once here, it works for the whole run.

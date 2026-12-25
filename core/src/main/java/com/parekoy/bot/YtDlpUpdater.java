@@ -139,6 +139,57 @@ public final class YtDlpUpdater {
         return o;
     }
 
+    /**
+     * 2.11: what the check on opening the app found. It asks GitHub only: nothing is downloaded
+     * until the user picks "Update now", so a phone left alone is never changed behind its back.
+     * problem is set when GitHub couldn't be asked; the app then says nothing and asks again next
+     * time rather than telling the user something it doesn't know.
+     */
+    public static final class Check {
+        /** The version the app has now, or null when it couldn't be read. */
+        public final String installed;
+        /** The newest release on the channel, or null when GitHub couldn't be asked. */
+        public final String newest;
+        public final Channel channel;
+        /** Why the check couldn't be done, or null. */
+        public final String problem;
+
+        Check(String installed, String newest, Channel channel, String problem) {
+            this.installed = installed;
+            this.newest = newest;
+            this.channel = channel;
+            this.problem = problem;
+        }
+
+        /** True when the channel has a build the app does not have. The same rule update() uses:
+         *  any version that isn't the channel's newest is replaced, which also covers going from
+         *  Nightly back to Stable. Nothing is called newer when the version couldn't be read. */
+        public boolean newer() {
+            return problem == null && newest != null && installed != null && !newest.equals(installed);
+        }
+    }
+
+    /** 2.11: where a check asks for the newest release. Its own type so a test can answer it. */
+    public interface Newest { String tag(Channel channel) throws IOException; }
+
+    /** 2.11: asks the channel for its newest release and says whether the app is behind. Never
+     *  throws: a failure comes back in Check.problem. */
+    public static Check check(File target, VersionReader reader, Channel channel) {
+        return check(target, reader, channel, YtDlpUpdater::latestTag);
+    }
+
+    static Check check(File target, VersionReader reader, Channel channel, Newest newest) {
+        if (channel == null) channel = Channel.STABLE;
+        String installed = null;
+        try { installed = clean(reader.version(target)); } catch (Exception ignored) { }
+        try {
+            String tag = newest.tag(channel);
+            return new Check(installed, tag == null ? null : tag.trim(), channel, null);
+        } catch (IOException e) {
+            return new Check(installed, null, channel, e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
     private static Outcome updateFrom(File target, VersionReader reader, Channel channel) {
         synchronized (LOCK) {
             String from = null;

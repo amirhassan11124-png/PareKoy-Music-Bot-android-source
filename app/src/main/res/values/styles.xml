@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.16 Graphite. The app is dark everywhere: near-black page, slate cards, a darker header
+         and one light blue for anything you press. Declared here so dialogs, spinners, check boxes
+         and the action bar take the same colours as the screens built in code. -->
+    <style name="ParekoyTheme" parent="@android:style/Theme.Material">
+        <item name="android:windowBackground">@color/pk_page</item>
+        <item name="android:colorBackground">@color/pk_page</item>
+        <item name="android:colorPrimary">@color/pk_header</item>
+        <item name="android:colorPrimaryDark">@color/pk_header</item>
+        <item name="android:colorAccent">@color/pk_accent</item>
+        <item name="android:statusBarColor">@color/pk_header</item>
+        <item name="android:navigationBarColor">@color/pk_header</item>
+        <item name="android:textColorPrimary">@color/pk_ink</item>
+        <item name="android:alertDialogTheme">@style/ParekoyDialogTheme</item>
+        <item name="android:actionBarStyle">@style/ParekoyActionBar</item>
+    </style>
+
+    <style name="ParekoyActionBar" parent="@android:style/Widget.Material.ActionBar.Solid">
+        <item name="android:background">@drawable/pk_actionbar</item>
+        <item name="android:titleTextStyle">@style/ParekoyBarTitle</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="ParekoyBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <style name="ParekoyDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@color/pk_card</item>
+        <item name="android:colorAccent">@color/pk_accent</item>
+        <item name="android:textColorPrimary">@color/pk_ink</item>
+    </style>
+</resources>

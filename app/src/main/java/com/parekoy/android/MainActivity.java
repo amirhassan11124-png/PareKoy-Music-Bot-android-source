@@ -57,6 +57,7 @@ public class MainActivity extends Activity implements BotManager.Listener {
     private LinearLayout batteryBox;
     private LinearLayout storageBox;
     private Button moreButton;
+    private Button newServerButton;
     /** The servers an export is writing, while the phone's file picker is open. */
     private ArrayList<String> pendingExport;
     static final int REQ_IMPORT_TT = 11;
@@ -83,6 +84,7 @@ public class MainActivity extends Activity implements BotManager.Listener {
         super.onCreate(savedInstanceState);
         shownLang = Lang.code(this);
         manager = BotManager.get(this);
+        manager.addYtDlpPrompt(ytDlpPromptListener);   // 2.11: the update prompt, if one is out
         setTitle(R.string.app_name);
 
         LinearLayout screen = new LinearLayout(this);
@@ -99,6 +101,8 @@ public class MainActivity extends Activity implements BotManager.Listener {
 
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
+        int side = Ui.dp(this, 20);          // 2.15 Slate: 20 dp side margins
+        list.setPadding(side, Ui.dp(this, 8), side, 0);
         list.setContentDescription(getString(R.string.servers_list));
         list.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
@@ -112,7 +116,7 @@ public class MainActivity extends Activity implements BotManager.Listener {
         content.addView(list);
 
         emptyView = Ui.text(this, getString(R.string.no_servers));
-        int pad = Ui.dp(this, 16);
+        int pad = Ui.dp(this, 20);
         emptyView.setPadding(pad, Ui.dp(this, 8), pad, 0);
         content.addView(emptyView);
 
@@ -129,18 +133,14 @@ public class MainActivity extends Activity implements BotManager.Listener {
         extras.addView(stopAllButton);
 
         // Setup the bot needs; each box goes away once it's done.
-        batteryBox = new LinearLayout(this);
-        batteryBox.setOrientation(LinearLayout.VERTICAL);
+        batteryBox = Ui.card(this);
         batteryBox.addView(Ui.text(this, getString(R.string.battery_hint)));
         batteryBox.addView(Ui.button(this, getString(R.string.battery), null, v -> askBattery()));
-        batteryBox.setLayoutParams(Ui.wide(this, 16));
         extras.addView(batteryBox);
 
-        storageBox = new LinearLayout(this);
-        storageBox.setOrientation(LinearLayout.VERTICAL);
+        storageBox = Ui.card(this);
         storageBox.addView(Ui.text(this, getString(R.string.storage_hint)));
         storageBox.addView(Ui.button(this, getString(R.string.storage), null, v -> askStorage()));
-        storageBox.setLayoutParams(Ui.wide(this, 16));
         extras.addView(storageBox);
 
         extrasBox = new LinearLayout(this);
@@ -151,14 +151,15 @@ public class MainActivity extends Activity implements BotManager.Listener {
 
         // Bottom bar: About, and Update yt-dlp beside it.
         View divider = new View(this);
-        divider.setBackgroundColor(0x33888888);
+        divider.setBackgroundColor(Ui.LINE);   // 2.15: was 1.24:1 on white
         screen.addView(divider, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        int bp = Ui.dp(this, 8);
+        bar.setBackgroundColor(Ui.CARD);
+        int bp = Ui.dp(this, 10);
         bar.setPadding(bp, bp / 2, bp, bp / 2);
-        Button about = Ui.button(this, getString(R.string.about), null, v -> showAbout());
-        Button update = Ui.button(this, getString(R.string.update_ytdlp), null, v -> showUpdate());
+        Button about = Ui.textButton(this, getString(R.string.about), v -> showAbout());
+        Button update = Ui.textButton(this, getString(R.string.update_ytdlp), v -> showUpdate());
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         bar.addView(about, half);
         LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -343,42 +344,38 @@ public class MainActivity extends Activity implements BotManager.Listener {
         list.removeAllViews();
         rows.clear();
 
-        LinearLayout newRow = rowView();
-        TextView plus = rowTitle();
-        plus.setText(Lang.ui("+  " + getString(R.string.new_server)));
-        newRow.addView(plus);
-        newRow.setContentDescription(getString(R.string.new_server));
-        newRow.setOnClickListener(v -> startActivity(new Intent(this, ServerEditActivity.class)));
-        newRow.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+        // 2.15: New Server and More options are real buttons across the top of the main screen, so
+        // neither is hidden behind a menu and both are obvious at a glance. Same order, same words,
+        // same place in the focus order (New Server first, More options right after it).
+        newServerButton = Ui.primaryButton(this, getString(R.string.new_server),
+                v -> startActivity(new Intent(this, ServerEditActivity.class)));
+        newServerButton.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
             public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName(Button.class.getName());
                 info.setCollectionItemInfo(AccessibilityNodeInfo.CollectionItemInfo.obtain(0, 1, 0, 1, false));
             }
         });
-        // 0.11: More options sits beside New Server (Import/Export .tt files).
+        moreButton = Ui.outlinedButton(this, getString(R.string.more_options), v -> showMoreOptions());
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(newRow, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        moreButton = Ui.button(this, getString(R.string.more_options), null, v -> showMoreOptions());
-        moreButton.setMinimumHeight(Ui.dp(this, 48));
-        moreButton.setMinHeight(Ui.dp(this, 48));
+        top.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+        top.addView(newServerButton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        mlp.rightMargin = Ui.dp(this, 12);
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        mlp.leftMargin = Ui.dp(this, 8);
         top.addView(moreButton, mlp);
         list.addView(top);
         summary = new TextView(this);
-        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         summary.setTypeface(Typeface.DEFAULT_BOLD);
-        summary.setTextColor(Ui.TEXT);
-        summary.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 8));
+        summary.setTextColor(Ui.HELP);
+        summary.setLetterSpacing(0.02f);
+        summary.setPadding(Ui.dp(this, 2), Ui.dp(this, 18), Ui.dp(this, 2), Ui.dp(this, 6));
         summary.setTag(R.id.keep_color, Boolean.TRUE);
         summary.setVisibility(profiles.isEmpty() ? View.GONE : View.VISIBLE);
         list.addView(summary);
-        list.addView(divider());
 
         for (int i = 0; i < profiles.size(); i++) {
             final ServerProfile p = profiles.get(i);
@@ -387,16 +384,23 @@ public class MainActivity extends Activity implements BotManager.Listener {
             r.view = rowView();
             r.title = rowTitle();
             r.status = new TextView(this);
-            r.status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            r.status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             r.status.setTypeface(Typeface.DEFAULT_BOLD);
-            r.status.setPadding(0, Ui.dp(this, 2), 0, 0);
             r.status.setTag(R.id.keep_color, Boolean.TRUE);
             r.detail = new TextView(this);
             r.detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             r.detail.setTextColor(Ui.HELP);
-            r.detail.setPadding(0, Ui.dp(this, 2), 0, 0);
-            r.view.addView(r.title);
-            r.view.addView(r.status);
+            r.detail.setPadding(0, Ui.dp(this, 6), 0, 0);
+            // 2.15 Slate: the name and its state on one line, the address under them.
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.addView(r.title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            slp.leftMargin = Ui.dp(this, 10);
+            head.addView(r.status, slp);
+            r.view.addView(head);
             r.view.addView(r.detail);
             r.view.setLongClickable(true);
             r.view.setOnClickListener(v -> toggle(p));
@@ -431,38 +435,38 @@ public class MainActivity extends Activity implements BotManager.Listener {
             });
             rows.add(r);
             list.addView(r.view);
-            list.addView(divider());
         }
         emptyView.setVisibility(profiles.isEmpty() ? View.VISIBLE : View.GONE);
         Ui.polish(list); // 1.5: dark text, 48 dp buttons
     }
 
     private LinearLayout rowView() {
-        LinearLayout v = new LinearLayout(this);
+        // 2.15 Slate: each server is its own white card, so the list reads as blocks, not lines.
+        LinearLayout v = Ui.card(this);
         v.setOrientation(LinearLayout.VERTICAL);
         v.setGravity(Gravity.CENTER_VERTICAL);
         v.setMinimumHeight(Ui.dp(this, 64));
-        int h = Ui.dp(this, 16), t = Ui.dp(this, 10);
-        v.setPadding(h, t, h, t);
         v.setClickable(true);
         v.setFocusable(true);
         TypedArray a = obtainStyledAttributes(new int[]{android.R.attr.selectableItemBackground});
-        v.setBackground(a.getDrawable(0));
+        android.graphics.drawable.Drawable press = a.getDrawable(0);
         a.recycle();
+        if (press != null) v.setForeground(press);   // keeps the card, adds the touch feedback
         return v;
     }
 
     private TextView rowTitle() {
         TextView t = new TextView(this);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextColor(Ui.TEXT);
+        t.setLetterSpacing(-0.005f);
         return t;
     }
 
     private View divider() {
         View d = new View(this);
-        d.setBackgroundColor(0x22888888);
+        d.setBackgroundColor(Ui.LINE);   // 2.15: was 1.15:1 on white
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1));
         lp.leftMargin = Ui.dp(this, 16);
         d.setLayoutParams(lp);
@@ -505,7 +509,13 @@ public class MainActivity extends Activity implements BotManager.Listener {
             }
             setIfChanged(r.title, p.title());
             setIfChanged(r.status, mark + "  " + word);
-            if (r.status.getCurrentTextColor() != color) r.status.setTextColor(color);
+            if (r.status.getCurrentTextColor() != color) {
+                // 2.15 Slate: the words stay, and they now sit on a soft tint of the same state.
+                int tint = color == Ui.GREEN ? Ui.PILL_GREEN
+                        : color == Ui.AMBER ? Ui.PILL_AMBER
+                        : color == Ui.RED ? Ui.PILL_RED : Ui.PILL_GREY;
+                Ui.pill(r.status, color, tint);
+            }
             setIfChanged(r.detail, detail);
             String desc = getString(R.string.desc_row, p.title(), word, spokenDetail);
             if (!desc.contentEquals(r.view.getContentDescription() == null ? "" : r.view.getContentDescription())) {
@@ -516,11 +526,20 @@ public class MainActivity extends Activity implements BotManager.Listener {
         if (summary != null) {
             String sm = getString(R.string.running_summary, runningNow, rows.size());
             setIfChanged(summary, sm);
-            summary.setTextColor(runningNow > 0 ? Ui.GREEN : Ui.TEXT);
+            summary.setTextColor(runningNow > 0 ? Ui.GREEN : Ui.HELP);
         }
         stopAllButton.setVisibility(manager.runningCount() > 1 ? View.VISIBLE : View.GONE);
         batteryBox.setVisibility(ignoringBattery() ? View.GONE : View.VISIBLE);
         storageBox.setVisibility(Storage.hasAccess(this) ? View.GONE : View.VISIBLE);
+    }
+
+    /** 2.15: the installed app's version name, e.g. 2.15. */
+    static String appVersion(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            return ParekoyBot.version();
+        }
     }
 
     private static void setIfChanged(TextView t, String s) {
@@ -939,6 +958,42 @@ public class MainActivity extends Activity implements BotManager.Listener {
         }, "parekoy-exit").start();
     }
 
+    // ---------------------------------------------------------------- 2.11: yt-dlp update prompt
+
+    /** For the tests. */
+    AlertDialog ytDlpPrompt;
+    private boolean ytDlpPromptShown;
+
+    private final BotManager.YtDlpPrompt ytDlpPromptListener = this::ytDlpUpdateAvailable;
+
+    @Override
+    protected void onDestroy() {
+        manager.removeYtDlpPrompt(ytDlpPromptListener);
+        super.onDestroy();
+    }
+
+    /**
+     * 2.11: opening the app asks GitHub which yt-dlp the user's channel has, and when it is newer
+     * than the one on the phone this asks whether to update. Update now runs the updater that is
+     * already on the Update yt-dlp screen; Later closes it and the next start asks again.
+     */
+    void ytDlpUpdateAvailable(String installed, String newest, YtDlpUpdater.Channel channel) {
+        if (isFinishing() || ytDlpPromptShown) return;
+        if (ytDlpPrompt != null && ytDlpPrompt.isShowing()) return;
+        // One dialog at a time: a crash report or the memory note has the screen.
+        if (crashDialog != null && crashDialog.isShowing()) return;
+        if (ramDialog != null && ramDialog.isShowing()) return;
+        ytDlpPromptShown = true;
+        String ch = getString(channel == YtDlpUpdater.Channel.NIGHTLY ? R.string.ytdlp_nightly : R.string.ytdlp_stable);
+        ytDlpPrompt = new Ui.Dialog(this)
+                .setTitle(R.string.ytdlp_new_title)
+                .setMessage(getString(R.string.ytdlp_new_message, installed, newest, ch))
+                .setPositiveButton(R.string.ytdlp_update_now, (d, w) -> showUpdate())
+                .setNegativeButton(R.string.ytdlp_later, null)
+                .show();
+        focusMessage(ytDlpPrompt);
+    }
+
     // ---------------------------------------------------------------- About
 
     private void showAbout() {
@@ -950,7 +1005,9 @@ public class MainActivity extends Activity implements BotManager.Listener {
         sv.addView(box);
         TextView text = Ui.text(this, getString(R.string.about_text));
         box.addView(text);
-        TextView version = Ui.text(this, getString(R.string.version_line, ParekoyBot.VERSION));
+        // 2.15: the app's own version, the one the launcher and the update check use, so the About
+        // screen can never show a stale number again.
+        TextView version = Ui.text(this, getString(R.string.version_line, appVersion(this)));
         version.setId(R.id.about_version);
         box.addView(version);
         // 2.9: where the source code is, next to the version. One focus stop, underlined, 48 dp,

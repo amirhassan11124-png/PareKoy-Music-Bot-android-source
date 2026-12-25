@@ -77,7 +77,7 @@ public class ProxyActivity extends Activity {
         result = Ui.text(this, "");
         result.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(result);
-        save = Ui.button(this, getString(R.string.save), null, v -> {
+        save = Ui.primaryButton(this, getString(R.string.save), v -> {
             ProxyBridge.Settings ns = read(on.isChecked());
             if (ns.on && !ns.usable()) { result.setText(R.string.proxy_need_host); return; }
             ProxyStore.save(this, ns);

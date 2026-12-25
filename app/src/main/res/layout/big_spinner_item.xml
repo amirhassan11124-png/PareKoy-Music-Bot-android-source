@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 1.5: the chosen item of a list box: 16 sp, dark text, 48 dp tall -->
+<!-- 1.5: the chosen item of a list box. 2.16: the app's own text colour and a 56 dp target. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/text1"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="48dp"
+    android:minHeight="56dp"
     android:gravity="center_vertical"
     android:paddingStart="12dp"
     android:paddingEnd="12dp"
     android:textSize="16sp"
-    android:textColor="#FF111111"
+    android:textColor="@color/pk_ink"
     android:ellipsize="none" />
